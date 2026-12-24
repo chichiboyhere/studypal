@@ -1,0 +1,29 @@
+✔ UTF-8 bytes correctly count naira and astral characters (1.10902ms)
+✔ exact UTF-8 SHA256 and schema validate (3.023234ms)
+✔ tampering with content or byte count fails before parse (1.003511ms)
+✔ unknown status, wrong subject, incorrect counts and bad SHA rejected (0.355826ms)
+✔ foreign classifications, incorrect answer, assets, duplicate question and taxonomy rejected (0.914648ms)
+✔ preview scenario first download includes only 30 verified questions (2.5433ms)
+✔ cache hit revalidates identical bytes and timestamps without re-download (0.416207ms)
+✔ network failure serves intact 24-hour offline cache without renewing it (0.453242ms)
+✔ offline clock rollback fails closed; first offline start needs download (0.493013ms)
+✔ explicit denial, paused release, and no release erase cached pack and block view (0.777942ms)
+✔ non-transient server failure is not treated as offline authorization (0.323567ms)
+✔ corrupt cache is never used as a version hint or offline material (0.274514ms)
+✔ inconsistent not modified metadata fails closed (0.281474ms)
+✔ new version replaces prior snapshot atomically; older version blocked (0.27257ms)
+✔ same version with changed hash is rejected (0.201633ms)
+✔ sign-out or account switch while awaiting network rejects late result (0.17906ms)
+✔ SQLite save failure cannot be reported as available (0.268244ms)
+✔ direct topic and related classification filters, consistent branch and subtopic pairing (0.198058ms)
+✔ random practice shuffles without mutating or duplicating questions (0.209696ms)
+✔ HTML formatting preserves underline, bold, italic and entities with no web execution (0.990011ms)
+✔ actual SQLite schema and bound statements isolate account and project, replace cache and retain bookmarks/history (4.336711ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 190.312151
