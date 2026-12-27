@@ -1,0 +1,53 @@
+import type { Letter, Question, Asset } from './contract';
+const LETTERS=['a','b','c','d'] as const;
+// Never interpolate untrusted HTML, CSS, URLs or JavaScript. Only these bare
+// formatting tags are copied; everything else is text. Limited known entities
+// are decoded (and then escaped again) without invoking an HTML parser.
+const escape=(v:string)=>v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const entities:Record<string,string>={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:'\u00a0',times:'×',divide:'÷',minus:'−',deg:'°',le:'≤',ge:'≥',pi:'π',radic:'√'};
+function decode(v:string){return v.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi,(original,key:string)=>{
+  if(key[0]==='#'){const n=key[1]?.toLowerCase()==='x'?parseInt(key.slice(2),16):parseInt(key.slice(1),10);return n>31&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):original;}
+  return entities[key.toLowerCase()]??original;
+});}
+export function safeRichText(v:string):string{
+  return v.split(/(<\/?(?:b|strong|i|em|u|sup|sub)\s*>|<br\s*\/?>)/gi).map(token=>{
+    const m=token.match(/^<(\/?)(b|strong|i|em|u|sup|sub)\s*>$/i);
+    if(m)return '<'+m[1]+m[2].toLowerCase()+'>';
+    if(/^<br\s*\/?>$/i.test(token))return '<br>';
+    return escape(decode(token));
+  }).join('');
+}
+export type Diagram = Asset&{base64:string};
+export function questionHtml(q:Question,diagrams:Diagram[],selected:Letter|undefined,checked:Letter|undefined,bundleBase64:string):string{
+  // The only script source is the build-time bundle and fixed application JS.
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(bundleBase64))throw new Error('Invalid local MathJax bundle');
+  const images=diagrams.map(a=>{
+    if(!['image/png','image/jpeg'].includes(a.mime)||!/^[A-Za-z0-9+/]+={0,2}$/.test(a.base64))throw new Error('Invalid diagram');
+    return '<figure><img alt="Question diagram" src="data:'+a.mime+';base64,'+a.base64+'" width="'+a.width+'" height="'+a.height+'"></figure>';
+  }).join('');
+  const options=LETTERS.map(l=>{
+    const cls=[l===selected?'selected':'',checked&&l===q.answer?'correct':'',checked&&l===checked&&l!==q.answer?'wrong':''].join(' ');
+    return '<button type="button" data-letter="'+l+'" class="choice '+cls+'" role="radio" aria-checked="'+(l===selected)+'" '+(checked?'disabled':'')+'><span class="letter">'+l.toUpperCase()+'</span><span class="optionText">'+safeRichText(q.options[l])+'</span></button>';
+  }).join('');
+  const solution=checked?'<section class="solution '+(checked===q.answer?'correct':'wrong')+'"><strong>'+(checked===q.answer?'Correct!':'Correct answer: '+q.answer.toUpperCase())+'</strong><h3>Explanation</h3><div>'+safeRichText(q.solution)+'</div>'+(q.quality==='provisional'?'<small>AI-assisted explanation awaiting tutor verification.</small>':'')+'</section>':'';
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none';">
+<style>
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:transparent;color:#0f172a;font:16px/1.55 system-ui,sans-serif}#content{padding:1px 0 4px;overflow-wrap:anywhere}.instructions{color:#64748b;font-size:14px;white-space:pre-wrap;margin-bottom:10px}.stem{font-size:19px;font-weight:600;white-space:pre-wrap;margin-bottom:12px}figure{margin:10px 0 16px;text-align:center}img{max-width:100%;height:auto;max-height:500px;object-fit:contain}button.choice{width:100%;display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:inherit;padding:12px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;margin:0 0 9px;white-space:pre-wrap;overflow-wrap:anywhere}.choice:disabled{opacity:1}.letter{display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex:none;border-radius:50%;background:#e2e8f0;font-weight:700}.optionText{min-width:0;flex:1}.selected{border-color:#1e40af!important;background:#eff6ff!important}.selected .letter{background:#1e40af;color:white}.correct{border-color:#16a34a!important;background:#f0fdf4!important}.wrong{border-color:#dc2626!important;background:#fef2f2!important}.solution{margin-top:10px;padding:12px;border:1px solid;border-radius:12px;white-space:pre-wrap;font-size:15px}.solution h3{margin:8px 0;font-size:15px}.solution small{display:block;margin-top:8px;color:#64748b}mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden}mjx-container[display="true"]{margin:8px 0!important}#renderWarning{color:#92400e;font-size:13px}a{pointer-events:none}
+</style></head><body><main id="content">${q.instructions?.trim()?'<div class="instructions">'+safeRichText(q.instructions)+'</div>':''}<div class="stem">${safeRichText(q.stem)}</div>${images}<div role="radiogroup" aria-label="Answer options">${options}</div>${solution}<div id="renderWarning" role="status"></div></main>
+<script>
+(function(){
+ const content=document.getElementById('content');
+ const send=(value)=>window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify(value));
+ function height(){send({type:'height',height:Math.ceil(content.getBoundingClientRect().height)+8});}
+ window.chooseOption=function(letter){document.querySelectorAll('button.choice').forEach(b=>{const yes=b.dataset.letter===letter;b.classList.toggle('selected',yes);b.setAttribute('aria-checked',String(yes));});};
+ document.querySelectorAll('button.choice').forEach(b=>b.addEventListener('click',()=>{if(b.disabled)return;window.chooseOption(b.dataset.letter);send({type:'choose',letter:b.dataset.letter});}));
+ document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault();});
+ if(typeof ResizeObserver!=='undefined')new ResizeObserver(height).observe(content);
+ window.addEventListener('load',height);height();
+ function failed(){document.getElementById('renderWarning').textContent='Some notation could not be typeset. Original text is shown where possible.';height();}
+ window.MathJax={tex:{packages:['base','ams'],inlineMath:[['$','$'],['\\\\(','\\\\)']],displayMath:[['$$','$$'],['\\\\[','\\\\]']],processEscapes:true,maxBuffer:5120,maxMacros:1000},svg:{fontCache:'none'},options:{enableMenu:false},startup:{typeset:false,ready:()=>{try{MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>MathJax.typesetPromise([content])).then(()=>{if(content.querySelector('mjx-merror,[data-mml-node="merror"]'))failed();height();}).catch(failed);}catch(e){failed();}}}};
+ try{const script=document.createElement('script');script.text=new TextDecoder().decode(Uint8Array.from(atob('${bundleBase64}'),c=>c.charCodeAt(0)));document.head.appendChild(script);}catch(e){failed();}
+ setTimeout(height,1200);
+})();
+</script></body></html>`;
+}

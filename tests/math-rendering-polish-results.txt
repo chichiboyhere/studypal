@@ -1,0 +1,15 @@
+✔ initial HTML hides raw LaTeX before any bundle can execute, with a loading status (3.885155ms)
+✔ pending typeset stays hidden, completion reveals only after fitting math and measuring final height (10.213789ms)
+✔ wide formula class is reapplied or removed when available width changes (3.890252ms)
+✔ render rejection and MathJax error nodes reveal readable fallback with a warning (6.131644ms)
+✔ stuck startup has an 8-second watchdog; throwing bundle also falls back (3.485448ms)
+✔ solution scroll styling bounds the card without scaling or clipping normal notation (1.164159ms)
+✔ question-only render completes with no solution container (5.19003ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 309.833276

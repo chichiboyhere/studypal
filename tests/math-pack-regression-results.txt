@@ -1,0 +1,28 @@
+✔ verified-only 43-question pilot, validates catalog and rechecks header before commit (26.509926ms)
+✔ reject wrong subject, count, byte length and hash (0.930727ms)
+✔ reject catalog/references, unknown topics, duplicate ids, invalid image bounds (1.485141ms)
+✔ image bytes are decoded, not hash of base64; reject padding and tampering (1.299839ms)
+✔ cached image mismatch, missing or extra assets rejected (0.974421ms)
+✔ identical current pack is revalidated without image downloads (0.352868ms)
+✔ offline access remains bounded and never renews timestamp (0.902585ms)
+✔ denials and withdrawal remove cached pack immediately (1.049782ms)
+✔ interrupted new pack cannot leave old release available offline (0.959619ms)
+✔ first download interrupted before all assets: no partial cache (0.630306ms)
+✔ asset response must match pack version, hash, metadata and decoded bytes (2.076219ms)
+✔ server advances or withdraws during download: refuse commit (1.956082ms)
+✔ account changes while downloading prevent commit and return (0.774557ms)
+✔ aborted final cache write not returned to stale scope (1.013658ms)
+✔ new version reuses identical images but validates fresh release before commit (1.079095ms)
+✔ reject rollback or same-version different payload (1.461506ms)
+✔ filter by year, topic, verified and bookmark (3.179168ms)
+✔ rendering allows safe formatting only; malicious tags and attributes become text (0.936005ms)
+✔ document contains no remote dependencies; options and explanation are gated and script parses (1.154415ms)
+✔ SQLite chunk rows isolated by project/account and atomic rollback (2.191408ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 313.893463
