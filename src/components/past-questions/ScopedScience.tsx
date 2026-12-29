@@ -12,7 +12,7 @@ import type { Attempt,Study } from '../../lib/science-pilot/platform-types';
 import { synchronise,readStudy,recordAnswer,setBookmark } from '../../lib/science-pilot/service';
 
 const messages:Record<Exclude<Result<ScienceSubject>['status'],'ready'>,string>={
- not_allowed:'Your account has not been enrolled for this private Science pilot, or access has been withdrawn.',
+ not_allowed:'Your account has not been enrolled for this private subject pilot, or access has been withdrawn.',
  not_released:'This subject pack has not been released yet.',
  refresh_required:'This release has been paused or changed. Connect again after the academic team publishes the new version.',
  connection_required:'An internet connection is needed to download or revalidate your question pack.',

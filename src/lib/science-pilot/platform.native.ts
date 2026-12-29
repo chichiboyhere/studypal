@@ -2,26 +2,32 @@ import * as SQLite from 'expo-sqlite';
 import type { PilotDB, Study, Attempt } from './platform-types';
 import { LETTERS, type Letter } from '../math-pilot/contract';
 
-let opening:Promise<PilotDB>|null=null;
-export function database():Promise<PilotDB> {
-  if(!opening) opening=open().catch(e=>{opening=null;throw e;});
+import { isScienceSubject,isAdditionalSubject,type ScienceSubject } from './subject';
+const openings=new Map<string,Promise<PilotDB>>();
+export function database(subject:ScienceSubject):Promise<PilotDB> {
+  if(!isScienceSubject(subject))return Promise.reject(new Error('Invalid subject'));
+  // Keep the original Physics/Chemistry file byte-for-byte compatible. New
+  // subjects use a new database, so no table rewrite or migration is needed.
+  const name=isAdditionalSubject(subject)?'prepnaija-additional-pilot-v1.db':'prepnaija-science-pilot-v1.db';
+  let opening=openings.get(name);
+  if(!opening){opening=open(name).catch(e=>{openings.delete(name);throw e;});openings.set(name,opening);}
   return opening;
 }
-async function open():Promise<PilotDB> {
-  const db=await SQLite.openDatabaseAsync('prepnaija-science-pilot-v1.db');
+async function open(name:string):Promise<PilotDB> {
+  const db=await SQLite.openDatabaseAsync(name);
   // Fixed SQL only. All values from the session, network and content are bound.
   await db.execAsync(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS science_pack (
-      project TEXT NOT NULL, owner TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('physics','chemistry')), part INTEGER NOT NULL, cache_json TEXT NOT NULL,
+      project TEXT NOT NULL, owner TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('physics','chemistry','biology','economics','commerce','government','englishlit','crk')), part INTEGER NOT NULL, cache_json TEXT NOT NULL,
       PRIMARY KEY(project,owner,subject,part)
     );
     CREATE TABLE IF NOT EXISTS science_bookmark (
-      project TEXT NOT NULL, owner TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('physics','chemistry')), question_id TEXT NOT NULL,
+      project TEXT NOT NULL, owner TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('physics','chemistry','biology','economics','commerce','government','englishlit','crk')), question_id TEXT NOT NULL,
       PRIMARY KEY(project,owner,subject,question_id)
     );
     CREATE TABLE IF NOT EXISTS science_answer (
-      project TEXT NOT NULL, owner TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('physics','chemistry')), question_id TEXT NOT NULL,
+      project TEXT NOT NULL, owner TEXT NOT NULL, subject TEXT NOT NULL CHECK(subject IN ('physics','chemistry','biology','economics','commerce','government','englishlit','crk')), question_id TEXT NOT NULL,
       revision_id TEXT NOT NULL, selected TEXT NOT NULL CHECK(selected IN ('a','b','c','d')),
       correct INTEGER NOT NULL CHECK(correct IN (0,1)),
       answered_at INTEGER NOT NULL, PRIMARY KEY(project,owner,subject,question_id)

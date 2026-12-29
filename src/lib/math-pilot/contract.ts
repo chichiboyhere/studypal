@@ -1,6 +1,7 @@
 // Shared image-pack protocol (Math 014, Science 017/020). Existing Math exports default to Mathematics.
 export const SUBJECT = 'mathematics' as const;
-export type PilotSubject = 'mathematics' | 'physics' | 'chemistry';
+export const IMAGE_PILOT_SUBJECTS = ['mathematics', 'physics', 'chemistry', 'biology', 'economics', 'commerce', 'government', 'englishlit', 'crk'] as const;
+export type PilotSubject = typeof IMAGE_PILOT_SUBJECTS[number];
 export const MAX_BYTES = 5_000_000;
 export const OFFLINE_MS = 24 * 60 * 60 * 1000;
 export const LETTERS = ['a','b','c','d'] as const;
@@ -66,7 +67,7 @@ export function utf8Bytes(text:string):number {
 }
 export function parseResponse(raw:unknown):Response { return parseResponseFor(SUBJECT,raw); }
 export function parseResponseFor<S extends PilotSubject>(subject:S,raw:unknown):Response<S> {
-  requireValue(subject==='mathematics'||subject==='physics'||subject==='chemistry','Invalid pilot subject');
+  requireValue((IMAGE_PILOT_SUBJECTS as readonly string[]).includes(subject),'Invalid pilot subject');
   const r=object(raw);
   if (r.status==='not_allowed'||r.status==='not_released'||r.status==='refresh_required') return {status:r.status};
   requireValue(r.status==='available'||r.status==='not_modified','Unknown response status');
