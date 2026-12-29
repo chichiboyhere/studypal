@@ -1,5 +1,6 @@
-// Exact protocol of database/014_math_pack_pilot.sql. Image-enabled pilot.
+// Shared image-pack protocol (Math 014, Science 017/020). Existing Math exports default to Mathematics.
 export const SUBJECT = 'mathematics' as const;
+export type PilotSubject = 'mathematics' | 'physics' | 'chemistry';
 export const MAX_BYTES = 5_000_000;
 export const OFFLINE_MS = 24 * 60 * 60 * 1000;
 export const LETTERS = ['a','b','c','d'] as const;
@@ -9,26 +10,26 @@ export type Branch = { id:string; label:string };
 export type Topic = Branch & {branchId:string|null};
 export type Subtopic = Branch & {topicId:string};
 export type Classification = {branchId:string|null; topicId:string; subtopicId:string|null};
-export type Question = Classification & {
-  id:string; revisionId:string; subjectId:'mathematics'; quality:Quality;
+export type Question<S extends PilotSubject=typeof SUBJECT> = Classification & {
+  id:string; revisionId:string; subjectId:S; quality:Quality;
   exam:{board:'JAMB';type:'UTME';year:number}; stem:string; instructions:string|null;
   options:Record<Letter,string>; answer:Letter; solution:string;
   relatedClassifications:Classification[]; questionNumber:number|string|null; assets:string[];
 };
-export type Pack = {
-  schemaVersion:2; subjectId:'mathematics'; subjectName:string; examBoard:'JAMB'; examType:'UTME';
-  taxonomyVersion:'2.0.0'; branches:Branch[]; topics:Topic[]; subtopics:Subtopic[]; questions:Question[]; assetCatalog:Asset[];
+export type Pack<S extends PilotSubject=typeof SUBJECT> = {
+  schemaVersion:2; subjectId:S; subjectName:string; examBoard:'JAMB'; examType:'UTME';
+  taxonomyVersion:'2.0.0'; branches:Branch[]; topics:Topic[]; subtopics:Subtopic[]; questions:Question<S>[]; assetCatalog:Asset[];
 };
-export type Header = {
-  subjectId:'mathematics'; version:number; sha256:string; bytes:number; questionCount:number;
+export type Header<S extends PilotSubject=typeof SUBJECT> = {
+  subjectId:S; version:number; sha256:string; bytes:number; questionCount:number;
   verified:number; provisional:number; diagramQuestions:number; assetCount:number; assetBytes:number;
 };
-export type Available = Header & {status:'available';payloadText:string};
-export type Response = Available | (Header & {status:'not_modified'}) |
+export type Available<S extends PilotSubject=typeof SUBJECT> = Header<S> & {status:'available';payloadText:string};
+export type Response<S extends PilotSubject=typeof SUBJECT> = Available<S> | (Header<S> & {status:'not_modified'}) |
   {status:'not_allowed'} | {status:'not_released'} | {status:'refresh_required'};
 export type Asset = {sha256:string; mime:"image/png"|"image/jpeg"; bytes:number; width:number; height:number};
-export type Cached = {response:Available; checkedAt:number; images:Record<string,string>};
-export type ValidCache = Cached & {pack:Pack};
+export type Cached<S extends PilotSubject=typeof SUBJECT> = {response:Available<S>; checkedAt:number; images:Record<string,string>};
+export type ValidCache<S extends PilotSubject=typeof SUBJECT> = Cached<S> & {pack:Pack<S>};
 export type Digest = (text:string)=>Promise<string>;
 
 function requireValue(ok:unknown, message:string): asserts ok {
@@ -63,14 +64,16 @@ export function utf8Bytes(text:string):number {
   }
   return n;
 }
-export function parseResponse(raw:unknown):Response {
+export function parseResponse(raw:unknown):Response { return parseResponseFor(SUBJECT,raw); }
+export function parseResponseFor<S extends PilotSubject>(subject:S,raw:unknown):Response<S> {
+  requireValue(subject==='mathematics'||subject==='physics'||subject==='chemistry','Invalid pilot subject');
   const r=object(raw);
   if (r.status==='not_allowed'||r.status==='not_released'||r.status==='refresh_required') return {status:r.status};
   requireValue(r.status==='available'||r.status==='not_modified','Unknown response status');
-  requireValue(r.subjectId===SUBJECT,'Unexpected subject');
+  requireValue(r.subjectId===subject,'Unexpected subject');
   const sha256=str(r.sha256,64);
   requireValue(/^[a-f0-9]{64}$/.test(sha256),'Invalid checksum');
-  const h:Header={subjectId:SUBJECT,version:integer(r.version,1,Number.MAX_SAFE_INTEGER),
+  const h:Header<S>={subjectId:subject,version:integer(r.version,1,Number.MAX_SAFE_INTEGER),
     sha256,bytes:integer(r.bytes,1,MAX_BYTES),questionCount:integer(r.questionCount,1,10_000),
     verified:integer(r.verified,0,10_000),provisional:integer(r.provisional,0,10_000),diagramQuestions:integer(r.diagramQuestions,0,10_000),assetCount:integer(r.assetCount,0,1000),assetBytes:integer(r.assetBytes,0,25_000_000)};
   requireValue(h.questionCount===h.verified+h.provisional,'Quality counts do not reconcile');
@@ -78,9 +81,9 @@ export function parseResponse(raw:unknown):Response {
   const payloadText=str(r.payloadText,MAX_BYTES);
   return {...h,status:'available',payloadText};
 }
-export function parsePack(raw:unknown,h:Header):Pack {
+export function parsePack<S extends PilotSubject>(raw:unknown,h:Header<S>):Pack<S> {
   const p=object(raw);
-  requireValue(p.schemaVersion===2 && p.taxonomyVersion==='2.0.0' && p.subjectId===SUBJECT &&
+  requireValue(p.schemaVersion===2 && p.taxonomyVersion==='2.0.0' && p.subjectId===h.subjectId &&
     p.examBoard==='JAMB' && p.examType==='UTME','Unsupported pack schema');
   const branches=array(p.branches).map(x=>{const v=object(x);return {id:id(v.id),label:str(v.label,300)}});
   const bm=unique(branches);
@@ -104,11 +107,11 @@ export function parsePack(raw:unknown,h:Header):Pack {
   requireValue(am.size===assetCatalog.length && am.size===h.assetCount,'Asset count mismatch');
   requireValue(assetCatalog.reduce((n,a)=>n+a.bytes,0)===h.assetBytes,'Asset bytes mismatch');
   const references=new Set<string>();
-  const questions:Question[]=array(p.questions,10_000).map((x):Question=>{
+  const questions:Question<S>[]=array(p.questions,10_000).map((x):Question<S>=>{
     const q=object(x),exam=object(q.exam),o=object(q.options);
-    requireValue(q.subjectId===SUBJECT && exam.board==='JAMB' && exam.type==='UTME','Question subject/exam mismatch');
+    requireValue(q.subjectId===h.subjectId && exam.board==='JAMB' && exam.type==='UTME','Question subject/exam mismatch');
     requireValue(q.quality==='verified'||q.quality==='provisional','Unknown quality');
-    const assets=array(q.assets,1000).map(x=>{const sha=hash(x);requireValue(am.has(sha),'Unknown asset');references.add(sha);return sha;});
+    const assets=array(q.assets,8).map(x=>{const sha=hash(x);requireValue(am.has(sha),'Unknown asset');references.add(sha);return sha;});
     requireValue(new Set(assets).size===assets.length,'Duplicate question asset');
     requireValue(Object.keys(o).length===4 && LETTERS.every(k=>Object.prototype.hasOwnProperty.call(o,k)),'Invalid options');
     const options={a:str(o.a),b:str(o.b),c:str(o.c),d:str(o.d)};
@@ -119,7 +122,7 @@ export function parsePack(raw:unknown,h:Header):Pack {
     const qn=q.questionNumber;
     requireValue(qn===null||(typeof qn==='number'&&Number.isFinite(qn))||(typeof qn==='string'&&qn.length<=80),'Invalid question number');
     requireValue(q.instructions===null||typeof q.instructions==='string'&&q.instructions.length<=200_000,'Invalid instructions');
-    return {...cls(q),id:id(q.id),revisionId,subjectId:SUBJECT,quality:q.quality,
+    return {...cls(q),id:id(q.id),revisionId,subjectId:h.subjectId,quality:q.quality,
       exam:{board:'JAMB',type:'UTME',year:integer(exam.year,1900,2100)},
       stem:str(q.stem),instructions:q.instructions as string|null,options,answer:q.answer as Letter,solution:str(q.solution),
       relatedClassifications:array(q.relatedClassifications,100).map(v=>cls(object(v))),
@@ -129,10 +132,10 @@ export function parsePack(raw:unknown,h:Header):Pack {
   requireValue(new Set(questions.map(q=>q.revisionId)).size===questions.length,'Duplicate revision');
   requireValue(questions.length===h.questionCount&&questions.filter(q=>q.quality==='verified').length===h.verified,'Question/quality mismatch');
   requireValue(references.size===am.size && questions.filter(q=>q.assets.length>0).length===h.diagramQuestions,'Diagram count mismatch');
-  return {schemaVersion:2,subjectId:SUBJECT,subjectName:str(p.subjectName,300),examBoard:'JAMB',examType:'UTME',
+  return {schemaVersion:2,subjectId:h.subjectId,subjectName:str(p.subjectName,300),examBoard:'JAMB',examType:'UTME',
     taxonomyVersion:'2.0.0',branches,topics,subtopics,questions,assetCatalog};
 }
-export async function verifyAvailable(r:Available,digest:Digest):Promise<Pack> {
+export async function verifyAvailable<S extends PilotSubject>(r:Available<S>,digest:Digest):Promise<Pack<S>> {
   requireValue(utf8Bytes(r.payloadText)===r.bytes,'Download byte count mismatch');
   requireValue(await digest(r.payloadText)===r.sha256,'Download checksum mismatch');
   return parsePack(JSON.parse(r.payloadText),r);
@@ -170,7 +173,10 @@ export async function verifyImage(base64:unknown,a:Asset,digest:BinaryDigest):Pr
   return base64 as string;
 }
 export async function verifyCache(raw:unknown,digest:Digest,binaryDigest:BinaryDigest):Promise<ValidCache>{
-  const v=object(raw),response=parseResponse(v.response);
+  return verifyCacheFor(SUBJECT,raw,digest,binaryDigest);
+}
+export async function verifyCacheFor<S extends PilotSubject>(subject:S,raw:unknown,digest:Digest,binaryDigest:BinaryDigest):Promise<ValidCache<S>>{
+  const v=object(raw),response=parseResponseFor(subject,v.response);
   requireValue(response.status==='available','Incomplete cache');
   const checkedAt=integer(v.checkedAt,1,Number.MAX_SAFE_INTEGER),pack=await verifyAvailable(response,digest);
   const obj=object(v.images);
@@ -179,16 +185,16 @@ export async function verifyCache(raw:unknown,digest:Digest,binaryDigest:BinaryD
   for(const a of pack.assetCatalog)images[a.sha256]=await verifyImage(obj[a.sha256],a,binaryDigest);
   return {response,checkedAt,pack,images};
 }
-export function usableOffline(cache:ValidCache|null,now:number):cache is ValidCache {
+export function usableOffline<S extends PilotSubject>(cache:ValidCache<S>|null,now:number):cache is ValidCache<S> {
   return cache!==null && now>=cache.checkedAt && now-cache.checkedAt<OFFLINE_MS;
 }
-export function sameHeader(a:Header,b:Header) {
+export function sameHeader(a:Header<PilotSubject>,b:Header<PilotSubject>) {
   return a.subjectId===b.subjectId&&a.version===b.version&&a.sha256===b.sha256&&a.bytes===b.bytes&&
     a.questionCount===b.questionCount&&a.verified===b.verified&&a.provisional===b.provisional&&a.assetCount===b.assetCount&&a.assetBytes===b.assetBytes&&a.diagramQuestions===b.diagramQuestions;
 }
 export type Filters={year:number|null; branch:string|null; topic:string|null; subtopic:string|null; savedOnly:boolean; verifiedOnly:boolean};
 export const EMPTY_FILTERS:Filters={year:null,branch:null,topic:null,subtopic:null,savedOnly:false,verifiedOnly:false};
-export function filterQuestions(pack:Pack,f:Filters,saved:ReadonlySet<string>):Question[] {
+export function filterQuestions<S extends PilotSubject>(pack:Pack<S>,f:Filters,saved:ReadonlySet<string>):Question<S>[] {
   return pack.questions.filter(q=>
     (f.year===null||q.exam.year===f.year) && (!f.savedOnly||saved.has(q.id)) &&
     (!f.verifiedOnly||q.quality==='verified') &&
@@ -200,25 +206,26 @@ export function shuffle<T>(rows:readonly T[],random=Math.random):T[] {
   return a;
 }
 
-export type Result =
-  {status:'ready';cache:ValidCache;offline:boolean;updated:boolean} |
+export type Result<S extends PilotSubject=typeof SUBJECT> =
+  {status:'ready';cache:ValidCache<S>;offline:boolean;updated:boolean} |
   {status:'not_allowed'|'not_released'|'refresh_required'|'connection_required'|'invalid_pack'|'storage_error'};
 
-export type Store={read:()=>Promise<unknown|null>;write:(row:Cached)=>Promise<void>;remove:()=>Promise<void>};
+export type Store<S extends PilotSubject=typeof SUBJECT>={read:()=>Promise<unknown|null>;write:(row:Cached<S>)=>Promise<void>;remove:()=>Promise<void>};
 export class TemporaryConnectionError extends Error {}
 export class AccessChanged extends Error {}
 type Denial='not_allowed'|'not_released'|'refresh_required'|'invalid_pack';
-export type SyncDeps={store:Store;remote:(version:number|null,sha:string|null)=>Promise<unknown>;asset:(version:number,packSha:string,assetSha:string)=>Promise<unknown>;digest:Digest;binaryDigest:BinaryDigest;active:()=>boolean;now:()=>number;onBlock?:()=>void;onProgress?:(done:number,total:number)=>void};
-export async function syncPack(d:SyncDeps):Promise<Result>{
+export type SyncDeps<S extends PilotSubject=typeof SUBJECT>={store:Store<S>;remote:(version:number|null,sha:string|null)=>Promise<unknown>;asset:(version:number,packSha:string,assetSha:string)=>Promise<unknown>;digest:Digest;binaryDigest:BinaryDigest;active:()=>boolean;now:()=>number;onBlock?:()=>void;onProgress?:(done:number,total:number)=>void};
+export async function syncPack(d:SyncDeps):Promise<Result>{return syncPackFor(SUBJECT,d);}
+export async function syncPackFor<S extends PilotSubject>(subject:S,d:SyncDeps<S>):Promise<Result<S>>{
   const active=()=>{if(!d.active())throw new AccessChanged('Account changed or screen closed');};
   active();
-  let previous:ValidCache|null=null;
+  let previous:ValidCache<S>|null=null;
   try{
     const raw=await d.store.read();active();
-    if(raw!==null){try{previous=await verifyCache(raw,d.digest,d.binaryDigest);active();}
+    if(raw!==null){try{previous=await verifyCacheFor(subject,raw,d.digest,d.binaryDigest);active();}
       catch(e){if(e instanceof AccessChanged)throw e;active();d.onBlock?.();await d.store.remove();active();}}
   }catch(e){if(e instanceof AccessChanged)throw e;return {status:'storage_error'};}
-  async function invalidate(status:Denial):Promise<Result>{
+  async function invalidate(status:Denial):Promise<Result<S>>{
     active();d.onBlock?.();
     try{await d.store.remove();active();}catch(e){if(e instanceof AccessChanged)throw e;return {status:'storage_error'};}
     return {status};
@@ -228,7 +235,7 @@ export async function syncPack(d:SyncDeps):Promise<Result>{
   try{raw=await d.remote(previous?.response.version??null,previous?.response.sha256??null);active();}
   catch(e){active();if(e instanceof TemporaryConnectionError)return usableOffline(previous,d.now())?{status:'ready',cache:previous,offline:true,updated:false}:{status:'connection_required'};return invalidate('invalid_pack');}
   try{
-    const r=parseResponse(raw);
+    const r=parseResponseFor(subject,raw);
     if(r.status==='not_allowed'||r.status==='not_released'||r.status==='refresh_required')return invalidate(r.status);
     if(r.status==='not_modified'){
       if(!previous||!sameHeader(r,previous.response))return invalidate('invalid_pack');
@@ -257,7 +264,7 @@ export async function syncPack(d:SyncDeps):Promise<Result>{
       d.onProgress?.(++done,pack.assetCatalog.length);
     }
     // Catch a withdrawal or a concurrent release before any cache is committed.
-    const final=parseResponse(await d.remote(r.version,r.sha256));active();
+    const final=parseResponseFor(subject,await d.remote(r.version,r.sha256));active();
     if(final.status==='not_allowed'||final.status==='not_released'||final.status==='refresh_required')return invalidate(final.status);
     if(final.status!=='not_modified'||!sameHeader(final,r))return invalidate('refresh_required');
     const checkedAt=d.now(),cache={response:r,checkedAt,pack,images};active();

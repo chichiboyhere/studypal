@@ -1,0 +1,25 @@
+✔ physics verified-only release, diagram downloads and final release revalidation (13.590396ms)
+✔ physics bounded offline use with no refresh of offline expiry (11.441507ms)
+✔ physics supports branchless topic/subtopic classification and diagram selection (3.310208ms)
+✔ chemistry verified-only release, diagram downloads and final release revalidation (1.995733ms)
+✔ chemistry bounded offline use with no refresh of offline expiry (3.68837ms)
+✔ chemistry supports branchless topic/subtopic classification and diagram selection (0.545784ms)
+✔ Mathematics default still rejects science; explicit subject rejects wrong header/payload/question (1.545393ms)
+✔ science cache is validated for exact expected subject and cross-subject data is discarded (1.826969ms)
+✔ tampered asset or foreign pack hash cannot be cached (3.128585ms)
+✔ online matching release avoids downloading the verified images again (0.807579ms)
+✔ withdrawal/denial invalidates only active subject through its store (1.174834ms)
+✔ a new release interrupted before final header never reopens old pack (1.147052ms)
+✔ account or screen cancellation prevents completing a science download (1.031447ms)
+✔ later provisional questions are preserved and filterable (0.610723ms)
+✔ chemistry enables local mhchem only when requested; original math configuration unchanged (1.5627ms)
+✔ science storage schema and actual SQL isolate subject/account/project, and rollback chunks (1.858587ms)
+✔ mobile call sites pass subject to both RPCs, key screens, and retain existing Math/English routes (0.279361ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 286.693463

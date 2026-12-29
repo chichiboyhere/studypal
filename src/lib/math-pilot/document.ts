@@ -18,7 +18,9 @@ export function safeRichText(v:string):string{
   }).join('');
 }
 export type Diagram = Asset&{base64:string};
-export function questionHtml(q:Question,diagrams:Diagram[],selected:Letter|undefined,checked:Letter|undefined,bundleBase64:string):string{
+// Pure presentation shape, shared by Mathematics, Physics and Chemistry.
+type RenderQuestion = Pick<Question,'instructions'|'stem'|'options'|'answer'|'solution'|'quality'>;
+export function questionHtml(q:RenderQuestion,diagrams:Diagram[],selected:Letter|undefined,checked:Letter|undefined,bundleBase64:string, enableChemistry=false):string{
   // The only script source is the build-time bundle and fixed application JS.
   if(!/^[A-Za-z0-9+/]+={0,2}$/.test(bundleBase64))throw new Error('Invalid local MathJax bundle');
   const images=diagrams.map(a=>{
@@ -92,7 +94,7 @@ body[data-math-pending="true"] #mathLoading{display:block}
  // If MathJax startup hangs, reveal the original content with an explanation
  // instead of leaving the student on an indefinite loading screen.
  watchdog=setTimeout(failed,8000);
- window.MathJax={tex:{packages:['base','ams'],inlineMath:[['$','$'],['\\\\(','\\\\)']],displayMath:[['$$','$$'],['\\\\[','\\\\]']],processEscapes:true,maxBuffer:5120,maxMacros:1000},svg:{fontCache:'none'},options:{enableMenu:false},startup:{typeset:false,ready:()=>{try{MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>MathJax.typesetPromise([content])).then(()=>{if(content.querySelector('mjx-merror,[data-mml-node="merror"]'))failed();else finish('');}).catch(failed);}catch(e){failed();}}}};
+ window.MathJax={tex:{packages:['base','ams'${enableChemistry?",'mhchem'":""}],inlineMath:[['$','$'],['\\\\(','\\\\)']],displayMath:[['$$','$$'],['\\\\[','\\\\]']],processEscapes:true,maxBuffer:5120,maxMacros:1000},svg:{fontCache:'none'},options:{enableMenu:false},startup:{typeset:false,ready:()=>{try{MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>MathJax.typesetPromise([content])).then(()=>{if(content.querySelector('mjx-merror,[data-mml-node="merror"]'))failed();else finish('');}).catch(failed);}catch(e){failed();}}}};
  try{const script=document.createElement('script');script.text=new TextDecoder().decode(Uint8Array.from(atob('${bundleBase64}'),c=>c.charCodeAt(0)));document.head.appendChild(script);}catch(e){failed();}
 
 })();
