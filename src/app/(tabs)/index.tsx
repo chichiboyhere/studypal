@@ -8,6 +8,7 @@ import { AccountHeading,AccountPage,Button,Notice,Panel,styles } from '../../com
 import ScopedEnglish from '../../components/past-questions/ScopedEnglish';
 import ScopedMath from '../../components/past-questions/ScopedMath';
 import ScopedScience from '../../components/past-questions/ScopedScience';
+import EnglishContextPreview from '../../components/past-questions/EnglishContextPreview';
 import { SCIENCE_SUBJECTS,SCIENCE_LABELS,type ScienceSubject } from '../../lib/science-pilot/subject';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -31,6 +32,7 @@ const SUBJECTS:readonly {id:Subject;name:string}[]=[
 function SubjectSelector({scope}:{scope:ReturnType<typeof useAuth>['learningScope']}){
   const [subject,setSubject]=useState<Subject>('english');
   const [open,setOpen]=useState(false);
+  const [previewOpen,setPreviewOpen]=useState(false);
   const label=SUBJECTS.find(x=>x.id===subject)?.name??'Use of English';
   return <View style={s.root}>
     <View style={s.switcher}>
@@ -39,8 +41,17 @@ function SubjectSelector({scope}:{scope:ReturnType<typeof useAuth>['learningScop
         <View style={{flex:1,gap:2}}><Text style={s.caption}>Subject</Text><Text style={s.label}>{label}</Text></View>
         <Ionicons name="chevron-down" size={20} color={COLORS.primary}/>
       </Pressable>
+      {__DEV__&&subject==='english'?<Pressable accessibilityRole="button" accessibilityLabel="Open passage practice preview"
+        style={s.previewLink} onPress={()=>setPreviewOpen(true)}>
+        <Ionicons name="reader-outline" size={19} color={COLORS.primary}/>
+        <Text style={s.previewText}>Passage practice preview</Text>
+        <Ionicons name="chevron-forward" size={17} color={COLORS.primary}/>
+      </Pressable>:null}
     </View>
     <View style={{flex:1}}>{subject==='english'?<ScopedEnglish scope={scope}/>:subject==='mathematics'?<ScopedMath scope={scope}/>:<ScopedScience key={subject} scope={scope} subject={subject}/>}</View>
+    {__DEV__&&subject==='english'&&previewOpen?<Modal visible animationType="slide" onRequestClose={()=>setPreviewOpen(false)}>
+      <EnglishContextPreview onClose={()=>setPreviewOpen(false)}/>
+    </Modal>:null}
     <Modal visible={open} animationType="slide" onRequestClose={()=>setOpen(false)}>
       <SafeAreaView style={s.root}>
         <View style={s.modalHeader}><Text style={s.heading}>Choose subject</Text>
@@ -61,6 +72,8 @@ const s=StyleSheet.create({
   root:{flex:1,backgroundColor:COLORS.background},
   switcher:{paddingHorizontal:16,paddingTop:12,paddingBottom:4,width:'100%',maxWidth:760,alignSelf:'center'},
   selector:{minHeight:60,flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:14,borderWidth:1,borderColor:COLORS.border,backgroundColor:COLORS.card},
+  previewLink:{flexDirection:'row',alignItems:'center',gap:9,marginTop:8,paddingHorizontal:12,minHeight:44,borderRadius:12,backgroundColor:COLORS.primaryLight},
+  previewText:{flex:1,fontSize:14,fontWeight:'700',color:COLORS.primary},
   caption:{fontSize:12,fontWeight:'600',color:COLORS.muted},label:{fontSize:17,fontWeight:'700',color:COLORS.primary},
   modalHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:16,borderBottomWidth:1,borderColor:COLORS.border},
   heading:{fontSize:23,fontWeight:'800',color:COLORS.text},close:{padding:9,borderRadius:10,backgroundColor:COLORS.primaryLight},
